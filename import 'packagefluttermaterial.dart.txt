@@ -1,0 +1,1008 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+void main() {
+  runApp(const YBEYApp());
+}
+
+class RegistrationData extends ChangeNotifier {
+  String _name = '';
+  String _email = '';
+  String _password = '';
+  String _confirmPassword = '';
+  bool _rememberMe = false;
+
+  String? _emailError;
+  String? _passwordError;
+
+  String get name => _name;
+  String get email => _email;
+  String get password => _password;
+  String get confirmPassword => _confirmPassword;
+  bool get rememberMe => _rememberMe;
+  String? get emailError => _emailError;
+  String? get passwordError => _passwordError;
+
+  RegistrationData() {
+    _validateForm(); // Initial validation to disable button if fields are empty
+  }
+
+  void updateName(String value) {
+    _name = value;
+    _validateForm();
+    notifyListeners();
+  }
+
+  void updateEmail(String value) {
+    _email = value;
+    _validateForm();
+    notifyListeners();
+  }
+
+  void updatePassword(String value) {
+    _password = value;
+    _validateForm();
+    notifyListeners();
+  }
+
+  void updateConfirmPassword(String value) {
+    _confirmPassword = value;
+    _validateForm();
+    notifyListeners();
+  }
+
+  void updateRememberMe(bool value) {
+    _rememberMe = value;
+    notifyListeners();
+  }
+
+  void _validateForm() {
+    // Email validation
+    if (_email.isEmpty) {
+      _emailError = 'Email cannot be empty';
+    } else if (!_email.contains('@')) {
+      _emailError = 'Enter a valid email address';
+    } else {
+      _emailError = null;
+    }
+
+    // Password validation
+    if (_password.isEmpty) {
+      _passwordError = 'Password cannot be empty';
+    } else if (_password.length < 6) {
+      _passwordError = 'Password must be at least 6 characters';
+    } else if (_confirmPassword.isEmpty && _password.isNotEmpty) {
+      // Only show error if password is not empty but confirm password is
+      _passwordError = 'Confirm password cannot be empty';
+    } else if (_password != _confirmPassword &&
+        _password.isNotEmpty &&
+        _confirmPassword.isNotEmpty) {
+      // Only show mismatch error if both are entered
+      _passwordError = 'Passwords do not match';
+    } else {
+      _passwordError = null;
+    }
+  }
+
+  bool get isFormValid {
+    return _name.isNotEmpty &&
+        _email.isNotEmpty &&
+        _password.isNotEmpty &&
+        _confirmPassword.isNotEmpty &&
+        _emailError == null &&
+        _passwordError == null;
+  }
+
+  void submitRegistration() {
+    if (isFormValid) {
+      debugPrint('Registration successful:');
+      debugPrint('Name: $_name');
+      debugPrint('Email: $_email');
+      debugPrint('Password: $_password'); // Note: avoid logging plain passwords in production
+
+      _name = '';
+      _email = '';
+      _password = '';
+      _confirmPassword = '';
+      _validateForm(); // Reset errors for a fresh form
+      notifyListeners();
+    } else {
+      debugPrint('Form is invalid. Cannot submit.');
+    }
+  }
+}
+
+class YBEYApp extends StatelessWidget {
+  const YBEYApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'YBEY',
+      debugShowCheckedModeBanner: false,
+      home: const YBEYHomePage(),
+    );
+  }
+}
+
+class CustomTextFormField extends StatelessWidget {
+  const CustomTextFormField({
+    super.key,
+    required this.label,
+    required this.initialValue,
+    required this.onChanged,
+    this.keyboardType = TextInputType.text,
+    this.obscureText = false,
+    this.icon,
+    this.errorText,
+  });
+
+  final String label;
+  final String initialValue;
+  final ValueChanged<String> onChanged;
+  final TextInputType keyboardType;
+  final bool obscureText;
+  final IconData? icon;
+  final String? errorText;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      initialValue: initialValue,
+      onChanged: onChanged,
+      keyboardType: keyboardType,
+      obscureText: obscureText,
+      style: const TextStyle(color: Colors.white),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: Colors.white70),
+        prefixIcon: icon != null ? Icon(icon, color: Colors.white70) : null,
+        filled: true,
+        fillColor: Colors.white.withOpacity(0.1),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10.0),
+          borderSide: const BorderSide(color: Colors.white54),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10.0),
+          borderSide: const BorderSide(color: Colors.white),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10.0),
+          borderSide: const BorderSide(color: Colors.red),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10.0),
+          borderSide: const BorderSide(color: Colors.redAccent),
+        ),
+        errorText: errorText,
+        errorStyle: const TextStyle(color: Colors.redAccent),
+      ),
+    );
+  }
+}
+
+class RegistrationPage extends StatelessWidget {
+  const RegistrationPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          "Register for Early Access",
+          style: TextStyle(color: Colors.white),
+        ),
+        backgroundColor: const Color(0xFF11526D),
+        iconTheme: const IconThemeData(color: Colors.white),
+      ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: <Color>[
+              Color(0xFF11526D),
+              Color(0xFF3B9E59),
+            ],
+          ),
+        ),
+        child: Center(
+          child: SingleChildScrollView(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
+            child: Consumer<RegistrationData>(
+              builder: (BuildContext context, RegistrationData registrationData,
+                  Widget? child) {
+                return Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const Text(
+                      "Join the YBEY movement now!",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 30),
+                    CustomTextFormField(
+                      label: 'user name',
+                      initialValue: registrationData.name,
+                      onChanged: registrationData.updateName,
+                      icon: Icons.person,
+                    ),
+                    const SizedBox(height: 20),
+                    CustomTextFormField(
+                      label: 'Email',
+                      initialValue: registrationData.email,
+                      onChanged: registrationData.updateEmail,
+                      keyboardType: TextInputType.emailAddress,
+                      icon: Icons.email,
+                      errorText: registrationData.emailError,
+                    ),
+                    const SizedBox(height: 20),
+                    CustomTextFormField(
+                      label: 'Password',
+                      initialValue: registrationData.password,
+                      onChanged: registrationData.updatePassword,
+                      obscureText: true,
+                      icon: Icons.lock,
+                      errorText: registrationData.passwordError,
+                    ),
+                    const SizedBox(height: 20),
+                    CustomTextFormField(
+                      label: 'Confirm Password',
+                      initialValue: registrationData.confirmPassword,
+                      onChanged: registrationData.updateConfirmPassword,
+                      obscureText: true,
+                      icon: Icons.lock_reset,
+                      errorText: registrationData.passwordError,
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: <Widget>[
+                        Checkbox(
+                          value: registrationData.rememberMe,
+                          onChanged: (bool? value) =>
+                              registrationData.updateRememberMe(value ?? false),
+                          activeColor: Colors.white,
+                          checkColor: const Color(0xFF11526D),
+                        ),
+                        const Text(
+                          'Remember Me',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 30),
+                    ElevatedButton(
+                      onPressed: registrationData.isFormValid
+                          ? () {
+                              registrationData.submitRegistration();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                      'Thank you! You have successfully created your YBEY account'),
+                                  duration: Duration(seconds: 3),
+                                ),
+                              );
+                            }
+                          : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF11526D),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 40, vertical: 15),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(30.0),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      child: const Text("Register"),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class YBEYHomePage extends StatefulWidget {
+  const YBEYHomePage({super.key});
+
+  @override
+  State<YBEYHomePage> createState() => _YBEYHomePageState();
+}
+
+class _YBEYHomePageState extends State<YBEYHomePage>
+    with TickerProviderStateMixin {
+  late final AnimationController _animationController;
+  late final Animation<Offset> _slideAnimation;
+  late final Animation<double> _fadeAnimation;
+  late final AnimationController _bgController;
+  late final Animation<Color?> _bgColor1;
+  late final Animation<Color?> _bgColor2;
+  String _selectedLanguage = 'EN';
+ 
+  @override
+  void initState() {
+    super.initState();
+
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2200),
+    );
+
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.16),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _animationController,
+        curve: Curves.easeOutCubic,
+      ),
+    );
+
+    _fadeAnimation = CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeInOut,
+    );
+
+    _animationController.forward();
+
+    _bgController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..repeat(reverse: true);
+
+    _bgColor1 = ColorTween(
+      begin: const Color(0xFF11526D),
+      end: const Color(0xFF3B9E59),
+    ).animate(_bgController);
+
+    _bgColor2 = ColorTween(
+      begin: const Color(0xFF3B9E59),
+      end: const Color(0xFF11526D),
+    ).animate(_bgController);
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    _bgController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _launchURL(String urlString) async {
+    final Uri url = Uri.parse(urlString);
+    if (!await launchUrl(url)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not launch $urlString')),
+        );
+      }
+      debugPrint('Could not launch $urlString');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isHindi = _selectedLanguage == 'HI';
+
+    final List<String> ybeyBenefits = isHindi
+        ? <String>[
+            "ऐसी प्रणाली जो सच में काम करती है।",
+            "रोज़ के स्ट्रक्चर से अनुशासन बनाओ।",
+            "मन पर नियंत्रण: इच्छाएँ, ओवरथिंकिंग और भटकाव।",
+            "फिजिकल ट्रांसफॉर्मेशन प्लान (होम + जिम) फॉलो करो।",
+            "मूड, प्रोग्रेस, आदतें और जर्नी ट्रैक करो।",
+            "तुम्हारे लिए बने हुए AI गाइडेंस से Consistent रहो।",
+            "उसी गोल्स वाली कम्युनिटी के साथ Grow करो।",
+          ]
+        : <String>[
+            "Transform with a system that actually works.",
+            "Build discipline with structured daily routines",
+            "Control your mind: urges, overthinking, and distractions",
+            "Follow physical transformation plans (home + gym)",
+            "Track your mood, progress, habits, and journey",
+            "Stay consistent with AI guidance tailored to you",
+            "Grow with a community aiming for the same goals",
+          ];
+
+    final List<String> earlyAccessRewards = isHindi
+        ? <String>[
+            "आपका यूज़रनेम पहले से Reserve रहेगा",
+            "Beta features का Priority access",
+            "Founding Member status (पहले 1000 लोगों के लिए)",
+            "Ybey के Future को Shape करने वाले सबसे पहले लोगों में बनो",
+          ]
+        : <String>[
+            "Reserved username",
+            "Priority access to beta features",
+            "Founding Member status (limited to the first 1000)",
+            "Be the first to shape the future of Ybey",
+          ];
+
+    const String placeholderImageUrl =
+        "https://www.gstatic.com/flutter-onestack-prototype/genui/example_1.jpg";
+
+    return Scaffold(
+      body: AnimatedBuilder(
+        animation: _bgController,
+        builder: (BuildContext context, Widget? child) {
+          return Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: <Color>[
+                  _bgColor1.value ?? const Color(0xFF11526D),
+                  _bgColor2.value ?? const Color(0xFF3B9E59),
+                ],
+              ),
+            ),
+            child: child,
+          );
+        },
+        child: Center(
+          child: SlideTransition(
+            position: _slideAnimation,
+            child: FadeTransition(
+              opacity: _fadeAnimation,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24.0,
+                  vertical: 40.0,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Align(
+                      alignment: Alignment.topRight,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: _selectedLanguage,
+                            dropdownColor: const Color(0xFF11526D),
+                            icon: const Icon(
+                              Icons.language,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            style: const TextStyle(color: Colors.white),
+                            items: const <DropdownMenuItem<String>>[
+                              DropdownMenuItem<String>(
+                                value: 'EN',
+                                child: Text('English'),
+                              ),
+                              DropdownMenuItem<String>(
+                                value: 'HI',
+                                child: Text('हिन्दी'),
+                              ),
+                            ],
+                            onChanged: (String? value) {
+                              if (value == null) return;
+                              setState(() {
+                                _selectedLanguage = value;
+                              });
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                    Center(
+                      child: FadeInImage(
+                        placeholder: const NetworkImage(placeholderImageUrl),
+                        image: const NetworkImage(
+                            "https://www.gstatic.com/flutter-onestack-prototype/genui/example_1.jpg"),
+                        height: 120,
+                        width: 120,
+                        fit: BoxFit.cover,
+                        imageErrorBuilder: (BuildContext context, Object error,
+                            StackTrace? stackTrace) {
+                          return const Icon(Icons.error, color: Colors.white);
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Center(
+                      child: Text(
+                        _selectedLanguage == 'HI' ? "YBEY" : "YBEY",
+                        style: const TextStyle(
+                          fontSize: 48,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Center(
+                      child: Text(
+                        _selectedLanguage == 'HI'
+                            ? "YOU BECOME YOURSELF"
+                            : "YOU BECOME YOURSELF",
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontStyle: FontStyle.italic,
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 30),
+                    Text(
+                      _selectedLanguage == 'HI'
+                          ? "डिसिप्लिन्ड लाइफ के लिए सिस्टम — Mind, Body और Lifestyle के लिए।\n\n"
+                              "तुम्हारे लिए बना — ताकि तुम Focus, Discipline और Real Transformation पा सको, "
+                              "बिना बार‑बार पुरानी आदतों में फिसले।"
+                          : "The system for disciplined living — mind, body, and lifestyle.\n\n"
+                              "Built for you — to help you find focus, discipline, and real transformation, "
+                              "without slipping back into old habits.",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 40),
+                    Center(
+                      child: GestureDetector(
+                        onTap: () {
+                          Navigator.push<void>(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (BuildContext context) {
+                                return ChangeNotifierProvider<
+                                    RegistrationData>(
+                                  create: (BuildContext context) =>
+                                      RegistrationData(),
+                                  builder: (BuildContext context, Widget? _) =>
+                                      const RegistrationPage(),
+                                );
+                              },
+                            ),
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 40, vertical: 18),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: <Color>[
+                                Color(0xFFFFFFFF),
+                                Color(0xFFE8E8E8),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(30.0),
+                            boxShadow: <BoxShadow>[
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.3),
+                                offset: const Offset(0, 8),
+                                blurRadius: 12,
+                                spreadRadius: 0,
+                              ),
+                              BoxShadow(
+                                color: Colors.white.withOpacity(0.5),
+                                offset: const Offset(0, -2),
+                                blurRadius: 4,
+                                spreadRadius: 0,
+                              ),
+                            ],
+                          ),
+                          child: Text(
+                            _selectedLanguage == 'HI'
+                                ? "जल्दी जुड़ें"
+                                : "Get Early Access",
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF11526D),
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 60),
+                    Text(
+                      _selectedLanguage == 'HI'
+                          ? "YBEY आपके लिए क्या करेगा"
+                          : "WHAT YBEY WILL DO FOR YOU",
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: ybeyBenefits.map<Widget>((String benefit) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12.0),
+                          child: Container(
+                            padding: const EdgeInsets.all(16.0),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: <Color>[
+                                  Colors.white.withOpacity(0.15),
+                                  Colors.white.withOpacity(0.08),
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(12.0),
+                              border: Border.all(
+                                color: Colors.white.withOpacity(0.3),
+                                width: 1,
+                              ),
+                              boxShadow: <BoxShadow>[
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.2),
+                                  offset: const Offset(0, 4),
+                                  blurRadius: 8,
+                                  spreadRadius: 0,
+                                ),
+                                BoxShadow(
+                                  color: Colors.white.withOpacity(0.1),
+                                  offset: const Offset(0, -2),
+                                  blurRadius: 4,
+                                  spreadRadius: 0,
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Container(
+                                  padding: const EdgeInsets.all(4.0),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.2),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.check_circle,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    benefit,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 60),
+                    Text(
+                      _selectedLanguage == 'HI'
+                          ? "YBEY क्यों मौजूद है"
+                          : "WHY YBEY EXISTS",
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      _selectedLanguage == 'HI'
+                          ? "उन युवाओं के लिए जो वापस उठना चाहते हैं।"
+                          : "Made for young people who want a comeback.",
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      _selectedLanguage == 'HI'
+                          ? "Ybey उनके लिए बना है जो जानते हैं कि वे और ज़्यादा बन सकते हैं —"
+                              " लेकिन उनके पास Structure, Support और Discipline की कमी है। "
+                              "ये ऐप तुम्हें रोज़ का सिस्टम देता है जिससे तुम अपनी ज़िंदगी को अंदर से दोबारा बना सको।"
+                          : "Ybey is built for those who know they can be more — but lack the structure, support, and discipline to get there. "
+                              "This app gives you a daily system to rebuild your life from the inside out.",
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 60),
+                    Text(
+                      _selectedLanguage == 'HI'
+                          ? "अर्ली एक्सेस रिवार्ड्स"
+                          : "EARLY ACCESS REWARDS",
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      _selectedLanguage == 'HI'
+                          ? "लॉन्च से पहले जुड़ें और पाएँ:"
+                          : "Join before launch and get:",
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children:
+                          earlyAccessRewards.map<Widget>((String reward) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8.0),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              const Icon(
+                                Icons.star_outline,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  reward,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 60),
+                    Text(
+                      _selectedLanguage == 'HI'
+                          ? "कम्युनिटी एनर्जी"
+                          : "COMMUNITY ENERGY",
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      _selectedLanguage == 'HI'
+                          ? "युवा ट्रांसफॉर्मेशन मूवमेंट से जुड़ो।"
+                          : "Join youth transformation movement.",
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      _selectedLanguage == 'HI'
+                          ? "एक ऐसी पीढ़ी जो Distraction, Addiction और Inconsistency को तोड़ रही है —"
+                              " और Discipline, Strength और Purpose बना रही है।"
+                          : "A generation breaking distraction, addiction, and inconsistency — and building discipline, strength, and purpose.",
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 60),
+                    Text(
+                      _selectedLanguage == 'HI'
+                          ? "संस्थापक के बारे में"
+                          : "ABOUT FOUNDER",
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Center(
+                      child: FadeInImage(
+                        placeholder: const NetworkImage(placeholderImageUrl),
+                        image: const NetworkImage(
+                            "https://www.gstatic.com/flutter-onestack-prototype/genui/example_1.jpg"),
+                        height: 200,
+                        width: 200,
+                        fit: BoxFit.cover,
+                        imageErrorBuilder: (BuildContext context, Object error,
+                            StackTrace? stackTrace) {
+                          return const Icon(Icons.error, color: Colors.white);
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      _selectedLanguage == 'HI'
+                          ? "मैंने Ybey तब बनाया जब हर जगह एक जैसा Pattern देखा:\n"
+                              "Sunday को बड़े Goals.\n"
+                              "Wednesday तक Burnout.\n"
+                              "Gym membership इस्तेमाल ही नहीं होती।\n"
+                              "Self-help किताबें अधूरी रह जाती हैं।\n"
+                              "हर हफ्ते नया “fresh start” — जो एक हफ्ते में खत्म हो जाता है।\n\n"
+                              "समस्या आलस नहीं है।\n"
+                              "असल कमी है Change चाहने और सच में Change करने के बीच।\n\n"
+                              "Motivation गायब हो जाती है।\n"
+                              "Structure के बिना Discipline टूट जाता है।\n"
+                              "और पूरी एक Generation बार‑बार वहीं से शुरू करने पर मजबूर है।\n\n"
+                              "इसीलिए Ybey बना।\n\n"
+                              "ना एक और pep talk।\n"
+                              "ना एक और “बस Consistent रहो” वाली Lecture।\n"
+                              "बल्कि एक System — जो Psychology, Behaviour Science और Daily Execution पर बना है।\n\n"
+                              "जब Motivation मर जाए तो Tools।\n"
+                              "जब Mind फिसले तो Structure।\n"
+                              "ऐसा Framework जो Mind, Body और Lifestyle को एक‑एक दिन में दोबारा बनाता है।\n\n"
+                              "उन सबके लिए जो बहाने खत्म करके सच में Transformation चाहते हैं।"
+                          : "I built Ybey after seeing the same cycle everywhere:\n"
+                              "Big goals on Sunday.\n"
+                              "Burnout by Wednesday.\n"
+                              "Gym memberships unused.\n"
+                              "Self-help books unfinished.\n"
+                              "Another “fresh start” that dies in a week.\n\n"
+                              "The problem isn’t laziness.\n"
+                              "The real gap is between wanting to change and actually changing.\n\n"
+                              "Motivation disappears.\n"
+                              "Discipline collapses without structure.\n"
+                              "And an entire generation is stuck restarting again and again.\n\n"
+                              "That’s why Ybey exists.\n\n"
+                              "Not another pep talk.\n"
+                              "Not another “just be consistent” lecture.\n"
+                              "But a system — built on psychology, behavior science, and daily execution.\n\n"
+                              "Tools for when motivation dies.\n"
+                              "Structure for when your mind slips.\n"
+                              "A framework that rebuilds your mind, body, and lifestyle — one day at a time.\n\n"
+                              "For anyone done with excuses and ready for actual transformation.",
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      _selectedLanguage == 'HI'
+                          ? "नोट\n\n"
+                              "“Ybey एक ही मिशन के साथ बनाया गया: युवाओं को एक Real System देना, जिससे वे अपना Mind, Body और Lifestyle दोबारा बना सकें — Motivation से नहीं, Structure से।”"
+                          : "Note\n\n"
+                              "“Ybey was created with one mission: to give young people a real system to rebuild their mind, body, and lifestyle — not with motivation, but with structure.”",
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: Colors.white,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                    const SizedBox(height: 60),
+                    Text(
+                      _selectedLanguage == 'HI'
+                          ? "हमसे कनेक्ट हों"
+                          : "CONNECT WITH US",
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    _SocialMediaLink(
+                      logoUrl: 'https://cdn-icons-png.flaticon.com/512/3670/3670051.png',
+                      label: 'WhatsApp Community',
+                      url:
+                          'https://chat.whatsapp.com/D5HTss1QyxP4XbQCOxnXGt',
+                      onTap: _launchURL,
+                    ),
+                    const SizedBox(height: 15),
+                    _SocialMediaLink(
+                      logoUrl: 'https://cdn-icons-png.flaticon.com/512/2111/2111463.png',
+                      label: 'Instagram',
+                      url:
+                          'https://www.instagram.com/yashtamdya?igsh=OHdiaHBpYWdpYzN3',
+                      onTap: _launchURL,
+                    ),
+                    const SizedBox(height: 15),
+                    _SocialMediaLink(
+                      logoUrl: 'https://cdn-icons-png.flaticon.com/512/3670/3670147.png',
+                      label: 'YouTube',
+                      url:
+                          'https://youtube.com/@yash_tamdya?si=8ooncPL6F5H4k4ct',
+                      onTap: _launchURL,
+                    ),
+                    const SizedBox(height: 60),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SocialMediaLink extends StatelessWidget {
+  const _SocialMediaLink({
+    required this.logoUrl,
+    required this.label,
+    required this.url,
+    required this.onTap,
+  });
+
+  final String logoUrl;
+  final String label;
+  final String url;
+  final Future<void> Function(String) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => onTap(url),
+      borderRadius: BorderRadius.circular(10.0),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Image.network(
+              logoUrl,
+              width: 24,
+              height: 24,
+              errorBuilder: (BuildContext context, Object error, StackTrace? stackTrace) {
+                return const Icon(Icons.link, color: Colors.white, size: 24);
+              },
+            ),
+            const SizedBox(width: 15),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 18,
+                color: Colors.white,
+                decoration: TextDecoration.underline,
+                decorationColor: Colors.white,
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.open_in_new, color: Colors.white70, size: 16),
+          ],
+        ),
+      ),
+    );
+  }
+}
